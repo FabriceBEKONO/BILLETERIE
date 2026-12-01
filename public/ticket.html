@@ -1,11 +1,33 @@
 <!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mes billets</title><link rel="stylesheet" href="s.css">
-<script src="qrcode.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>canvas.b{width:100%;height:auto;border:1px solid #ccc;border-radius:6px}</style>
 <main><h1>Mes billets</h1><div id="o">Chargement…</div></main>
 <script>
-const o=document.getElementById("o");
+const o=document.getElementById("o"),pad=n=>String(n).padStart(3,"0");
+function draw(T,x,code,i){
+  const K=T.naturalWidth/456,c=document.createElement("canvas"),n=(x.nums||[])[i]||i+1;
+  c.width=T.naturalWidth;c.height=T.naturalHeight;c.className="b";
+  const g=c.getContext("2d");g.drawImage(T,0,0);g.scale(K,K);g.translate(-2,-2);
+  g.fillStyle="#7362a9";g.beginPath();g.roundRect?g.roundRect(193,112,150,26,6):g.rect(193,112,150,26);g.fill();
+  g.fillStyle="#fff";g.font="bold 12px Arial,sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillText(x.label.toUpperCase(),268,125.5);
+  g.fillStyle="#000";g.font="bold 17px Arial,sans-serif";g.textAlign="right";g.fillText("N° "+pad(n),445,126);
+  g.fillStyle="#666";g.font="7px Arial,sans-serif";g.fillText("L3-"+pad(n)+"-"+code.slice(0,6).toUpperCase(),444,314);
+  const q=document.createElement("div");new QRCode(q,{text:code,width:300,height:300});
+  const s=q.querySelector("canvas")||q.querySelector("img");
+  g.fillStyle="#fff";g.fillRect(352,209,92,92);g.drawImage(s,357,214,82,82);
+  return {c,n}
+}
 fetch("/api/ticket?o="+new URLSearchParams(location.search).get("o")).then(async r=>({ok:r.ok,d:await r.json()})).then(({ok,d})=>{
-if(!ok)return o.textContent=d.error;const x=d.order;
-if(x.status!=="paid")return o.textContent="Référence "+x.ref+" : "+(x.status==="rejected"?"paiement refusé, contactez l'organisateur.":"paiement en cours de vérification. Actualisez cette page plus tard.");
-o.textContent=x.name+" – "+x.label;
-x.codes.forEach((c,i)=>{const b=document.createElement("div");b.className="tk";const p=document.createElement("p");p.textContent="Billet "+(i+1)+" sur "+x.codes.length;const q=document.createElement("div");b.append(p,q);o.append(b);const g=qrcode(0,"M");g.addData(c);g.make();const im=new Image();im.src=g.createDataURL(8,4);im.alt="QR "+c;im.style.cssText="display:block;width:240px;max-width:100%;height:auto;background:#fff;image-rendering:pixelated";const cd=document.createElement("p");cd.textContent="Code : "+c;q.append(im,cd)})});
+  if(!ok)return o.textContent=d.error;const x=d.order;
+  if(x.status!=="paid")return o.textContent="Référence "+x.ref+" : "+(x.status==="rejected"?"paiement refusé, contactez l'organisateur.":"paiement en cours de vérification. Actualisez cette page plus tard.");
+  o.textContent=x.name+" – "+x.label;
+  const T=new Image();
+  T.onerror=()=>o.textContent="Modèle de billet introuvable (billet-modele.png).";
+  T.onload=()=>x.codes.forEach((code,i)=>{
+    const {c,n}=draw(T,x,code,i),b=document.createElement("div"),B=document.createElement("button");
+    b.className="tk";B.textContent="Télécharger ce billet";
+    B.onclick=()=>c.toBlob(bl=>{const l=document.createElement("a");l.href=URL.createObjectURL(bl);l.download="billet-"+pad(n)+".png";l.click()});
+    b.append(c,B);o.append(b)});
+  T.src="billet-modele.png";
+});
 </script>

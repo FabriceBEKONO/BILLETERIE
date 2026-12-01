@@ -17,19 +17,21 @@ export default async (req) => {
     if (!ord) return J({ error: "Introuvable" }, 404);
     if (action === "reject") ord.status = "rejected";
     else if (ord.status === "pending") {
-      ord.codes = [];
+      ord.codes = []; ord.nums = [];
+      const meta = S("meta"); let n = Number(await meta.get("n")) || 0;
       for (let i = 0; i < ord.qty; i++) {
-        const code = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
-        await t.setJSON(code, { name: ord.name, label: ord.label, order: ord.ref });
-        ord.codes.push(code);
+        const code = crypto.randomUUID().replace(/-/g, "").slice(0, 16); n++;
+        await t.setJSON(code, { name: ord.name, label: ord.label, order: ord.ref, n });
+        ord.codes.push(code); ord.nums.push(n);
       }
+      await meta.set("n", String(n));
       ord.status = "paid";
     }
     await o.setJSON(ord.id, ord);
     return J(ord);
   }
   if (p === "/api/scan" && scan && req.method === "POST") {
-    const { code } = await req.json().catch(() => ({})), c = String(code ?? "").trim().toLowerCase();
+    const { code } = await req.json(), c = String(code);
     const tk = /^[a-f0-9]{16}$/.test(c) ? await t.get(c, { type: "json" }) : null;
     if (!tk) return J({ ok: false, reason: "Billet inconnu" });
     const r = await used.set(c, String(Date.now()), { onlyIfNew: true });
