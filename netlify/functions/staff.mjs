@@ -1,11 +1,18 @@
 import { getStore } from "@netlify/blobs";
 export const config = { path: ["/api/orders", "/api/confirm", "/api/scan"] };
 const J = (d, s = 200) => Response.json(d, { status: s });
+// Normalise une clé : décode l'encodage URL éventuel, supprime espaces, retours à la ligne et guillemets parasites.
+const clean = (v) => {
+  let s = String(v ?? "");
+  try { s = decodeURIComponent(s); } catch {}
+  return s.normalize("NFC").replace(/[\s\u200B-\u200D\uFEFF]+/g, "").replace(/^["']+|["']+$/g, "");
+};
 const S = (n) => getStore({ name: n, consistency: "strong" });
 export default async (req) => {
-  const p = new URL(req.url).pathname, k = req.headers.get("x-key");
-  const admin = !!k && k === process.env.ADMIN_KEY;
-  const scan = admin || (!!k && k === process.env.SCAN_KEY);
+  const p = new URL(req.url).pathname, k = clean(req.headers.get("x-key"));
+  const A = clean(process.env.ADMIN_KEY), SK = clean(process.env.SCAN_KEY);
+  const admin = !!k && !!A && k === A;
+  const scan = admin || (!!k && !!SK && k === SK);
   const o = S("orders"), t = S("tickets"), used = S("used");
   if (p === "/api/orders" && admin) {
     const { blobs } = await o.list();
@@ -31,7 +38,9 @@ export default async (req) => {
     return J(ord);
   }
   if (p === "/api/scan" && scan && req.method === "POST") {
-    const { code } = await req.json(), c = String(code);
+    const body = await req.json().catch(() => ({}));
+    if (body.check) return J({ ok: true });
+    const c = String(body.code ?? "").trim();
     const tk = /^[a-f0-9]{16}$/.test(c) ? await t.get(c, { type: "json" }) : null;
     if (!tk) return J({ ok: false, reason: "Billet inconnu" });
     const r = await used.set(c, String(Date.now()), { onlyIfNew: true });

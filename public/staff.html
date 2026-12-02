@@ -2,7 +2,7 @@
 <main><h1>Commandes</h1><label>Clé admin<input id="k" type="password"></label><button id="g">Actualiser</button><div id="l"></div></main>
 <script>
 const $=i=>document.getElementById(i),k=$("k");k.value=sessionStorage.k||"";
-const api=(p,b)=>fetch(p,{method:b?"POST":"GET",headers:{"x-key":k.value},body:b&&JSON.stringify(b)});
+const api=(p,b)=>fetch(p,{method:b?"POST":"GET",headers:{"x-key":encodeURIComponent(k.value.trim()),"content-type":"application/json"},body:b&&JSON.stringify(b)});
 async function load(){sessionStorage.k=k.value;const r=await api("/api/orders"),l=$("l");if(!r.ok)return l.textContent="Clé refusée";l.textContent="";
 (await r.json()).forEach(o=>{const d=document.createElement("div");d.className="tk";
 d.textContent=`${o.ref} – ${o.name} – ${o.phone} – ${o.qty} x ${o.label} = ${o.total} FCFA – ${o.status}`;
